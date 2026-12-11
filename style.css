@@ -1,11 +1,9 @@
-/* =========================================================
-   BrieflyAI - Premium Glassmorphism UI
-   ========================================================= */
 
-/* Import Google Fonts */
+
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-/* Global Styles */
+
 * {
     font-family: 'Inter', sans-serif;
     color: black;
@@ -14,11 +12,9 @@
                 transform 0.25s ease;
 }
 
-/* ===============================
-   STREAMLIT HEADER FIX
-   =============================== */
 
-/* Main header bar */
+
+
 header[data-testid="stHeader"] {
     background: rgba(255, 255, 255, 0.08) !important;
     backdrop-filter: blur(16px) saturate(160%);
@@ -26,23 +22,23 @@ header[data-testid="stHeader"] {
     border-bottom: 1px solid rgba(255,255,255,0.2);
 }
 
-/* Toolbar container (top-right buttons area) */
+
 header[data-testid="stHeader"] div {
     background: transparent !important;
 }
 
-/* Remove black shadow overlay */
+
 header[data-testid="stHeader"]::after {
     display: none !important;
 }
 
-/* Make header text & icons white */
+
 header[data-testid="stHeader"] * {
     color: #ffffff !important;
     fill: #ffffff !important;
 }
 
-/* Main App Background */
+
 .stApp {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
     background-attachment: fixed;
@@ -56,7 +52,7 @@ header[data-testid="stHeader"] * {
     100% { background-position: 0% 50%; }
 }
 
-/* Floating Bubbles */
+
 .floating-bubble {
     position: fixed;
     width: 80px;
@@ -330,7 +326,7 @@ header[data-testid="stHeader"] * {
     75% { transform: translate(-250px, 250px) scale(0.85); opacity: 0.5; }
 }
 
-/* Glass Container */
+
 .main .block-container {
     background: rgba(255,255,255,0.12);
     backdrop-filter: blur(18px) saturate(160%);
@@ -345,7 +341,7 @@ header[data-testid="stHeader"] * {
     z-index: 1;
 }
 
-/* Titles */
+
 h1, h2, h3 {
     color: #ffffff;
     font-weight: 700;
@@ -354,12 +350,12 @@ h1, h2, h3 {
     text-align: left;
 }
 
-/* Markdown */
+
 .stMarkdown {
     color: #ffffff;
 }
 
-/* Tabs */
+
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: rgba(255,255,255,0.08);
@@ -392,7 +388,7 @@ h1, h2, h3 {
                 0 4px 20px rgba(0,0,0,0.18);
 }
 
-/* Buttons */
+
 .stButton > button,
 .stDownloadButton > button {
     background: rgba(255,255,255,0.15);
@@ -414,13 +410,11 @@ h1, h2, h3 {
 }
 
 
-/* Inputs */
-/* Paste Text + Link Input - Drag & Drop Glass Card Style */
-/* =========================================
-   FORCE TEXT + LINK INPUT TO LOOK LIKE DROPZONE
-   ========================================= */
 
-/* Outer container */
+
+
+
+
 div[data-baseweb="textarea"],
 div[data-baseweb="input"] {
     background: rgba(255,255,255,0.10) !important;
@@ -432,13 +426,13 @@ div[data-baseweb="input"] {
     box-shadow: 0 10px 35px rgba(0,0,0,0.22) !important;
 }
 
-/* Kill Streamlit dark layer */
+
 div[data-baseweb="textarea"] > div,
 div[data-baseweb="input"] > div {
     background: transparent !important;
 }
 
-/* Actual input area */
+
 div[data-baseweb="textarea"] textarea,
 div[data-baseweb="input"] input {
     background-color: transparent !important;
@@ -448,46 +442,46 @@ div[data-baseweb="input"] input {
     font-size: 1rem;
 }
 
-/* Remove BaseWeb focus background */
+
 div[data-baseweb="textarea"] textarea:focus,
 div[data-baseweb="input"] input:focus {
     background-color: transparent !important;
     outline: none !important;
 }
 
-/* Placeholder */
+
 div[data-baseweb="textarea"] textarea::placeholder,
 div[data-baseweb="input"] input::placeholder {
     color: rgba(255,255,255,0.75) !important;
 }
 
-/* Focus glow like uploader */
+
 div[data-baseweb="textarea"]:focus-within,
 div[data-baseweb="input"]:focus-within {
     border-color: rgba(255,255,255,0.7) !important;
     box-shadow: 0 0 40px rgba(255,255,255,0.35) !important;
 }
 
-/* Expander content text color */
+
 div[data-testid="stExpander"] pre,
 div[data-testid="stExpander"] code,
 div[data-testid="stExpander"] span{
     color: #ffffff !important;
 }
 
-/* ===== Expander code block ===== */
+
 div[data-testid="stExpander"] pre {
     background-color: #0f172a !important;
     color: #ffffff !important;
     border-radius: 10px;
 }
 
-/* Code text */
+
 div[data-testid="stExpander"] code {
     color: #ffffff !important;
 }
 
-/* ===== Copy button styling ===== */
+
 div[data-testid="stExpander"] button {
     color: #ffffff !important;
     background: rgba(255, 255, 255, 0.12) !important;
@@ -496,18 +490,18 @@ div[data-testid="stExpander"] button {
     transition: all 0.25s ease;
 }
 
-/* Hover effect */
+
 div[data-testid="stExpander"] button:hover {
     background: rgba(255, 255, 255, 0.25) !important;
     transform: scale(1.05);
 }
 
-/* Optional: icon inside button */
+
 div[data-testid="stExpander"] button svg {
     fill: #ffffff !important;
 }
 
-/* File Uploader */
+
 .stFileUploader {
     background: rgba(255,255,255,0.04) !important;
     backdrop-filter: blur(14px) saturate(140%);
@@ -552,7 +546,7 @@ div[data-testid="stExpander"] button svg {
     box-shadow: 0 6px 26px rgba(0,0,0,0.28);
 }
 
-/* Alerts */
+
 .stAlert {
     background: rgba(255,255,255,0.12);
     backdrop-filter: blur(15px);
@@ -562,8 +556,8 @@ div[data-testid="stExpander"] button svg {
     color: #ffffff;
 }
 
-/* Expander */
-/* ===== Expander Container (YOU ALREADY HAVE THIS) ===== */
+
+
 .stExpander {
     background: rgba(255,255,255,0.10);
     backdrop-filter: blur(12px);
@@ -572,9 +566,9 @@ div[data-testid="stExpander"] button svg {
     border: 1px solid rgba(255,255,255,0.20);
 }
 
-/* ===== Expander Header ===== */
+
 .stExpander summary {
-    background: transparent !important; /* use parent blur */
+    background: transparent !important; 
     color: #ffffff;
     font-weight: 600;
     padding: 12px 18px;
@@ -582,12 +576,12 @@ div[data-testid="stExpander"] button svg {
     transition: all 0.25s ease;
 }
 
-/* Hover – subtle glass feedback */
+
 .stExpander summary:hover {
     background: rgba(255,255,255,0.08);
 }
 
-/* Active / Focus – NO dark flash */
+
 .stExpander summary:focus,
 .stExpander summary:active,
 .stExpander summary:focus-visible {
@@ -596,26 +590,26 @@ div[data-testid="stExpander"] button svg {
     box-shadow: none;
 }
 
-/* Remove default arrow background */
+
 .stExpander summary::-webkit-details-marker {
     display: none;
 }
 
-/* ===== Expanded Content ===== */
+
 .stExpander > div {
-    background: transparent; /* keep single blur */
+    background: transparent; 
     padding: 14px 18px 18px;
     border-top: 1px solid rgba(255,255,255,0.12);
     border-radius: 0 0 12px 12px;
 }
 
-/* When open, connect header + content */
+
 .stExpander[open] summary {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
 }
 
-/* Glass Card Utility */
+
 .glass-card {
     background: rgba(255,255,255,0.12);
     backdrop-filter: blur(16px);
@@ -627,7 +621,7 @@ div[data-testid="stExpander"] button svg {
     box-shadow: 0 6px 25px rgba(0,0,0,0.18);
 }
 
-/* Code Blocks */
+
 code, pre {
     background: rgba(0,0,0,0.4);
     color: #ffffff;
@@ -635,14 +629,14 @@ code, pre {
     border: 1px solid rgba(255,255,255,0.15);
 }
 
-/* Media */
+
 video, audio, img {
     border-radius: 15px;
     box-shadow: 0 8px 32px rgba(0,0,0,0.2);
     border: 1px solid rgba(255,255,255,0.2);
 }
 
-/* Scrollbar */
+
 ::-webkit-scrollbar {
     width: 10px;
 }
@@ -656,7 +650,7 @@ video, audio, img {
     background: rgba(255,255,255,0.05);
 }
 
-/* Responsive */
+
 @media (max-width: 768px) {
     .main .block-container {
         padding: 1rem;

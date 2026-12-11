@@ -1,8 +1,7 @@
-# =========================================================
+
 # BrieflyAI – RAG-based PDF, DOCX, TXT, PPT, CSV, Excel, YouTube, Video, Audio & Webpage Summarizer
 # LangChain + Groq + FAISS
 # UPDATED: Enhanced error handling and dependency checks
-# =========================================================
 
 import streamlit as st
 import os
@@ -56,9 +55,9 @@ try:
 except ImportError:
     GROQ_AVAILABLE = False
 
-# =========================================================
+
 # CONFIG
-# =========================================================
+
 load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -86,9 +85,9 @@ st.set_page_config(
 st.title("📄 BrieflyAI")
 st.markdown("Upload **PDF / DOCX / TXT / PPT / CSV / Excel / Videos / Audio**, paste text, summarize **YouTube videos** or **webpages** with **RAG-powered AI summaries** 🚀")
 
-# =========================================================
+
 # DEPENDENCY CHECKS
-# =========================================================
+
 def check_dependencies():
     """Check if all required dependencies are installed"""
     missing_deps = []
@@ -132,9 +131,9 @@ def show_dependency_warning():
                 st.session_state.show_youtube_warning = False
                 st.rerun()
 
-# =========================================================
+
 # SESSION STATE
-# =========================================================
+
 defaults = {
     "quick_summary": None,
     "detailed_summary": None,
@@ -149,9 +148,9 @@ for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
-# =========================================================
+
 # LLM SETUP
-# =========================================================
+
 if not GROQ_API_KEY:
     st.error("❌ GROQ_API_KEY not found in environment variables.")
     st.info("📝 To fix this:")
@@ -171,9 +170,9 @@ if GROQ_AVAILABLE and GROQ_API_KEY:
 else:
     groq_client = None
 
-# =========================================================
+
 # HELPERS - FILE PROCESSING
-# =========================================================
+
 def extract_text_from_pdf(file):
     reader = PyPDF2.PdfReader(io.BytesIO(file.read()))
     return "\n".join(p.extract_text() or "" for p in reader.pages)
@@ -294,9 +293,9 @@ def extract_text_from_excel(file):
         st.error(f"Error reading Excel file: {str(e)}")
         return ""
 
-# =========================================================
+
 # HELPERS - WEBPAGE SCRAPING
-# =========================================================
+
 def is_valid_url(url):
     """Validate URL format."""
     try:
@@ -380,9 +379,9 @@ def extract_text_from_webpage(url):
     except Exception as e:
         raise Exception(f"Failed to extract content: {str(e)}")
 
-# =========================================================
+
 # HELPERS - VECTORSTORE & SUMMARIZATION
-# =========================================================
+
 def build_vectorstore(text):
     splitter = RecursiveCharacterTextSplitter(chunk_size=1200, chunk_overlap=200)
     docs = splitter.create_documents([text])
@@ -425,14 +424,22 @@ Detailed Summary:
     prompt = ChatPromptTemplate.from_template(template)
     chain = prompt | llm | output_parser
 
-    return chain.invoke({
-        "context": context[:25000],
-        "max_words": max_words
-    })
+    try:
+        return chain.invoke({
+            "context": context[:25000],
+            "max_words": max_words
+        })
+    except Exception as e:
+        err_text = str(e)
+        if "organization_restricted" in err_text or "Organization has been restricted" in err_text:
+            st.error("❌ Groq organization/account is restricted. Please resolve this in your Groq dashboard or use a different GROQ_API_KEY, then try again.")
+        else:
+            st.error(f"❌ Error while calling Groq: {err_text}")
+        st.stop()
 
-# =========================================================
+
 # HELPERS - YOUTUBE
-# =========================================================
+
 def extract_video_id(url):
     patterns = [
         r"v=([^&]+)",
@@ -512,14 +519,15 @@ def split_audio_with_ffmpeg(audio_path, max_size_mb=20):
         start_time = i * chunk_duration
         chunk_path = f"{base_path}_chunk_{i}.mp3"
         
-        # Use FFmpeg to extract chunk
+        # Use FFmpeg to extract chunk (using copy codec for fastest processing)
         subprocess.run(
             [
                 "ffmpeg",
+                "-ss", str(start_time),  # Seek before input for faster processing
                 "-i", audio_path,
-                "-ss", str(start_time),
                 "-t", str(chunk_duration),
-                "-acodec", "copy",
+                "-acodec", "copy",  # Copy codec - no re-encoding, fastest
+                "-threads", "2",  # Use 2 threads
                 "-y",  # Overwrite output file
                 chunk_path
             ],
@@ -535,16 +543,18 @@ def split_audio_with_ffmpeg(audio_path, max_size_mb=20):
 def transcribe_audio_chunks(audio_path):
     """
     Transcribe audio file with automatic chunking if needed.
+    Optimized for speed with larger chunk sizes.
     """
     if not groq_client:
         raise Exception("Groq client not available. Please install groq and set GROQ_API_KEY.")
     
     # Check file size and split if necessary
+    # Increased chunk size to 25MB for faster processing (fewer API calls)
     file_size_mb = os.path.getsize(audio_path) / (1024 * 1024)
     
-    if file_size_mb > 20:
+    if file_size_mb > 25:
         st.info(f"📦 Large audio file ({file_size_mb:.1f}MB) - splitting into chunks...")
-        audio_chunks = split_audio_with_ffmpeg(audio_path, max_size_mb=20)
+        audio_chunks = split_audio_with_ffmpeg(audio_path, max_size_mb=25)
     else:
         audio_chunks = [audio_path]
     
@@ -573,30 +583,121 @@ def transcribe_audio_chunks(audio_path):
     
     return " ".join(full_transcription)
 
+FAST_YOUTUBE_CLIP_SECONDS = 900  # 15 min clip for faster fallback transcription
+
 def groq_whisper_transcription(video_url):
     """
     Enhanced transcription with FFmpeg-based audio splitting for YouTube videos.
     """
+    # Check if yt-dlp is available
+    try:
+        subprocess.run(["yt-dlp", "--version"], capture_output=True, check=True)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        raise Exception("yt-dlp is not installed or not found in PATH. Please install it: pip install yt-dlp")
+    
     with tempfile.TemporaryDirectory() as tmpdir:
+        # Use a template for output filename since yt-dlp may add extension
+        audio_template = os.path.join(tmpdir, "audio.%(ext)s")
         audio_path = os.path.join(tmpdir, "audio.mp3")
         
-        # Download audio with size optimization
-        result = subprocess.run(
-            [
-                "yt-dlp",
-                "-f", "bestaudio[ext=m4a]/bestaudio",
-                "-x",
-                "--audio-format", "mp3",
-                "--audio-quality", "5",  # Compress audio
-                "-o", audio_path,
-                video_url
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
-        )
+        # Try minimal format strategies for speed (fastest first)
+        format_options = [
+            # Strategy 1: Fastest - lower quality audio (faster download, smaller file)
+            "worstaudio[ext=m4a]/worstaudio[ext=webm]/worstaudio",
+            # Strategy 2: Medium quality audio
+            "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio",
+            # Strategy 3: Low quality video with audio (as fallback)
+            "worst[height<=360]/best[height<=480]"
+        ]
         
-        if result.returncode != 0:
-            raise Exception("Failed to download audio from YouTube")
+        audio_files = []
+        last_error = None
+        
+        for format_str in format_options:
+            # Download audio - optimized for speed
+            result = subprocess.run(
+                [
+                    "yt-dlp",
+                    "-f", format_str,
+                    "-x",  # Extract audio
+                    "--audio-format", "mp3",
+                    "--audio-quality", "7",  # Lower quality = faster processing (7 is faster than 5)
+                    "--no-warnings",  # Suppress warnings in output
+                    "--no-playlist",  # Faster - don't check for playlists
+                    "--download-sections", f"*0-{FAST_YOUTUBE_CLIP_SECONDS}",
+                    "-o", audio_template,
+                    video_url
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=300  # 5 minute timeout
+            )
+            
+            # Check if audio file was created (even if there were warnings)
+            audio_files = [f for f in os.listdir(tmpdir) if f.startswith("audio.")]
+            
+            if audio_files:
+                # Success - file was created, ignore warnings
+                break
+            
+            # If no file and return code is non-zero, save error for next attempt
+            if result.returncode != 0:
+                error_msg = result.stderr.strip() if result.stderr else result.stdout.strip()
+                # Only save if it's a real ERROR, not just warnings
+                if error_msg and ("ERROR" in error_msg.upper()):
+                    # Extract actual error, not warnings
+                    error_lines = [line for line in error_msg.split('\n') if 'ERROR' in line.upper() and 'WARNING' not in line.upper()]
+                    if error_lines:
+                        last_error = error_lines[0]
+                    else:
+                        last_error = error_msg.split('\n')[0]
+        
+        # Check if we successfully created a file
+        if not audio_files:
+            if last_error:
+                raise Exception(f"Failed to download audio from YouTube: {last_error}")
+            else:
+                raise Exception("Failed to download audio from YouTube: No compatible format found. The video may be unavailable, private, or age-restricted.")
+        
+        # Find the actual audio file (could be .mp3, .m4a, etc.)
+        actual_audio_path = os.path.join(tmpdir, audio_files[0])
+        
+        # Skip conversion if already mp3 or if Groq can handle the format
+        # Groq Whisper supports: mp3, wav, m4a, webm, flac, ogg, aac
+        supported_formats = ['.mp3', '.wav', '.m4a', '.webm', '.flac', '.ogg', '.aac']
+        file_ext = os.path.splitext(actual_audio_path)[1].lower()
+        
+        if file_ext in supported_formats and file_ext != '.mp3':
+            # Use original format - Groq can handle it, saves conversion time
+            audio_path = actual_audio_path
+        elif file_ext != '.mp3':
+            # Convert to mp3 with faster settings
+            converted_path = os.path.join(tmpdir, "audio.mp3")
+            convert_result = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-i", actual_audio_path,
+                    "-acodec", "libmp3lame",
+                    "-q:a", "7",  # Faster conversion with lower quality
+                    "-threads", "2",  # Use 2 threads for faster processing
+                    "-y",
+                    converted_path
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+            if convert_result.returncode == 0 and os.path.exists(converted_path):
+                audio_path = converted_path
+            else:
+                # If conversion fails, try using the original file
+                audio_path = actual_audio_path
+        else:
+            audio_path = actual_audio_path
+        
+        if not os.path.exists(audio_path):
+            raise Exception("Audio file was not created successfully")
         
         return transcribe_audio_chunks(audio_path)
 
@@ -668,9 +769,9 @@ def transcribe_audio_file(audio_file):
         
         return transcribe_audio_chunks(audio_path)
 
-# =========================================================
+
 # EXPORTS
-# =========================================================
+
 def export_pdf(text):
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4)
@@ -694,14 +795,14 @@ def export_docx(text):
     buffer.seek(0)
     return buffer
 
-# =========================================================
+
 # SHOW DEPENDENCY WARNING
-# =========================================================
+
 show_dependency_warning()
 
-# =========================================================
+
 # UI - TABS
-# =========================================================
+
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "📄 Upload File", 
     "✍️ Paste Text", 
@@ -711,9 +812,9 @@ tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "🎵 Audio File"
 ])
 
-# =========================================================
+
 # TAB 1: FILE UPLOAD
-# =========================================================
+
 with tab1:
     st.markdown("### 📄 Upload Document")
     st.info("📄 Summarize documents by uploading them below.")
@@ -821,9 +922,9 @@ with tab1:
                     st.warning("⚠️ No text extracted from file")
                     st.stop()
 
-# =========================================================
+
 # TAB 2: PASTE TEXT
-# =========================================================
+
 with tab2:
     st.markdown("### ✍️ Summarize Text")
     st.info("✍️ Paste or type any text to summarize.")
@@ -864,9 +965,9 @@ with tab2:
                     st.session_state.is_generating = False
                     st.rerun()
                     
-# =========================================================
+
 # TAB 3: WEBPAGE SUMMARIZER
-# =========================================================
+
 with tab3:
     st.markdown("### 🌐 Summarize Webpage")
     st.info("🔗 Enter any webpage URL to extract and summarize its content.")
@@ -950,9 +1051,9 @@ with tab3:
                         st.error(f"❌ Error: {str(e)}")
                         st.info("💡 Tip: Make sure the URL is accessible and contains readable content")
 
-# =========================================================
+
 # TAB 4: YOUTUBE VIDEO
-# =========================================================
+
 with tab4:
     st.markdown("### 📺 Summarize YouTube Video")
     st.info("🔗 Enter any YouTube link to extract and summarize its content.")
@@ -1000,7 +1101,18 @@ with tab4:
                                 transcript = groq_whisper_transcription(youtube_link)
                             except Exception as e:
                                 st.error(f"❌ Transcription failed: {str(e)}")
-                                st.info("💡 Make sure yt-dlp and ffmpeg are installed")
+                                error_str = str(e).lower()
+                                if "yt-dlp" in error_str or "not found" in error_str:
+                                    st.info("💡 Install yt-dlp: pip install yt-dlp")
+                                elif "ffmpeg" in error_str:
+                                    st.info("💡 Install ffmpeg: brew install ffmpeg (macOS) or apt-get install ffmpeg (Linux)")
+                                elif "private" in error_str or "unavailable" in error_str or "age-restricted" in error_str:
+                                    st.info("💡 This video may be private, age-restricted, or unavailable")
+                                elif "no compatible format" in error_str or "sabr" in error_str:
+                                    st.info("💡 YouTube format issue detected. Try updating yt-dlp: pip install -U yt-dlp")
+                                    st.info("💡 If the issue persists, the video may have format restrictions")
+                                else:
+                                    st.info("💡 Try updating yt-dlp: pip install -U yt-dlp")
                                 st.stop()
                         
                         st.session_state.source_text = transcript
@@ -1027,12 +1139,23 @@ with tab4:
                         if transcript:
                             st.info("✅ Using YouTube captions")
                         else:
-                            st.info("🎙️ No captions found — using Groq Whisper")
+                            # st.info("🎙️ No captions found — using Groq Whisper")
                             try:
                                 transcript = groq_whisper_transcription(youtube_link)
                             except Exception as e:
                                 st.error(f"❌ Transcription failed: {str(e)}")
-                                st.info("💡 Make sure yt-dlp and ffmpeg are installed")
+                                error_str = str(e).lower()
+                                if "yt-dlp" in error_str or "not found" in error_str:
+                                    st.info("💡 Install yt-dlp: pip install yt-dlp")
+                                elif "ffmpeg" in error_str:
+                                    st.info("💡 Install ffmpeg: brew install ffmpeg (macOS) or apt-get install ffmpeg (Linux)")
+                                elif "private" in error_str or "unavailable" in error_str or "age-restricted" in error_str:
+                                    st.info("💡 This video may be private, age-restricted, or unavailable")
+                                elif "no compatible format" in error_str or "sabr" in error_str:
+                                    st.info("💡 YouTube format issue detected. Try updating yt-dlp: pip install -U yt-dlp")
+                                    st.info("💡 If the issue persists, the video may have format restrictions")
+                                else:
+                                    st.info("💡 Try updating yt-dlp: pip install -U yt-dlp")
                                 st.stop()
                         
                         st.session_state.source_text = transcript
@@ -1045,9 +1168,9 @@ with tab4:
                     except Exception as e:
                         st.error(f"❌ Error: {str(e)}")
 
-# =========================================================
+
 # TAB 5: LOCAL VIDEO
-# =========================================================
+
 with tab5:
     st.markdown("### 🎬 Summarize Local Video")
     st.info("🎬 Summarize videos from your device.")
@@ -1121,9 +1244,9 @@ with tab5:
                         st.error(f"❌ Transcription failed: {str(e)}")
                         st.stop()
 
-# =========================================================
+
 # TAB 6: AUDIO FILE
-# =========================================================
+
 with tab6:
     st.markdown("### 🎵 Summarize Audio")
     st.info("🎵 Summarize audio files from your device.")
@@ -1200,9 +1323,9 @@ with tab6:
                         st.error(f"❌ Transcription failed: {str(e)}")
                         st.stop()
 
-# =========================================================
+
 # RESULT DISPLAY
-# =========================================================
+
 summary = (
     st.session_state.quick_summary
     if st.session_state.summary_type == "quick"
@@ -1249,7 +1372,7 @@ if summary:
             use_container_width=True,
         )
 
-# =========================================================
+
 # FOOTER
-# =========================================================
+
 st.divider()
